@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Crisp flat terminal frame + prompt in Tokyo Night accent -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#7AA2F7"
+        android:strokeWidth="3.5"
+        android:pathData="M30,30 L78,30 L78,78 L30,78 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#7AA2F7"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="square"
+        android:strokeLineJoin="miter"
+        android:pathData="M41,45 L53,54 L41,63" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#A9B1D6"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="square"
+        android:pathData="M57,63 L68,63" />
+</vector>

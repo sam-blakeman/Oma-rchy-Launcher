@@ -9,15 +9,38 @@ import java.math.MathContext
 // a calculator, shortcuts into Android settings, and a web search fallback.
 
 /**
- * Evaluates arithmetic like `12*7` or `(3+4)^2`, with `%` as remainder. Returns null for
- * anything that isn't a complete expression with at least one operator.
+ * Evaluates arithmetic like `12*7`, `1,000 + 500`, or `(3+4)^2`, with `%` as remainder.
+ * Returns null for anything that isn't a complete expression with at least one operator.
  */
 object Calculator {
+    private val THOUSANDS_COMMA = Regex("""(?<=\d),(?=\d{3}(?:[^\d]|$))""")
+
     fun evaluate(input: String): Double? {
-        val text = input.replace(" ", "").replace('x', '*').replace('×', '*').replace('÷', '/').replace(',', '.')
+        val compact = input.replace(" ", "")
+            .replace('x', '*')
+            .replace('X', '*')
+            .replace('×', '*')
+            .replace('÷', '/')
+        val text = normalizeCommas(compact)
         if (text.isEmpty() || text.none { it.isDigit() } || text.none { it in "+-*/^%" }) return null
-        if (text.all { it.isDigit() || it == '.' || it == '-' } && text.indexOf('-') <= 0) return null
+        if (text.all { it.isDigit() || it == '.' || it == '-' || it == '+' } && text.drop(1).none { it == '-' || it == '+' }) {
+            return null
+        }
         return runCatching { Parser(text).parse() }.getOrNull()?.takeIf { it.isFinite() }
+    }
+
+    /**
+     * Strips grouping commas like `1,000` or `1,250,000.50`, while still allowing European decimal
+     * commas like `3,5 * 2` when the comma is not a 3-digit grouping separator.
+     */
+    private fun normalizeCommas(text: String): String {
+        if (',' !in text) return text
+        val withoutThousands = THOUSANDS_COMMA.replace(text, "")
+        return if (',' in withoutThousands && '.' !in withoutThousands) {
+            withoutThousands.replace(',', '.')
+        } else {
+            withoutThousands
+        }
     }
 
     fun format(value: Double): String =
@@ -65,6 +88,10 @@ object Calculator {
         }
 
         private fun unary(): Double {
+            if (i < s.length && s[i] == '+') {
+                i++
+                return unary()
+            }
             if (i < s.length && s[i] == '-') {
                 i++
                 return -unary()
@@ -78,9 +105,71 @@ object Calculator {
             }
             val start = i
             while (i < s.length && (s[i].isDigit() || s[i] == '.')) i++
+            require(i > start)
             return s.substring(start, i).toDouble()
         }
     }
+}
+
+/**
+ * Ranks how well an app [label] matches [needle] (lower is better, null means no match):
+ *   0 — label starts with needle
+ *   1 — a word (including camelCase words) starts with needle
+ *   2 — acronym / initials match (e.g. `yt` -> `YouTube`, `vs` -> `VS Code`)
+ *   3 — substring match anywhere
+ *   4 — ordered fuzzy subsequence match (for queries of length >= 2)
+ */
+fun rankAppMatch(label: String, needle: String): Int? {
+    if (needle.isEmpty()) return null
+    if (label.startsWith(needle, ignoreCase = true)) return 0
+
+    val words = splitWords(label)
+    if (words.any { it.startsWith(needle, ignoreCase = true) }) return 1
+
+    if (needle.length >= 2) {
+        val initials = buildString { words.forEach { if (it.isNotEmpty()) append(it[0].lowercaseChar()) } }
+        if (initials.contains(needle.lowercase())) return 2
+    }
+
+    if (label.contains(needle, ignoreCase = true)) return 3
+
+    if (needle.length >= 2 && isSubsequence(needle, label)) return 4
+    return null
+}
+
+private fun splitWords(label: String): List<String> {
+    val words = mutableListOf<String>()
+    val current = StringBuilder()
+    for (i in label.indices) {
+        val ch = label[i]
+        if (!ch.isLetterOrDigit()) {
+            if (current.isNotEmpty()) {
+                words += current.toString()
+                current.clear()
+            }
+        } else {
+            val prev = label.getOrNull(i - 1)
+            val camelBoundary = prev != null && prev.isLowerCase() && ch.isUpperCase()
+            if (camelBoundary && current.isNotEmpty()) {
+                words += current.toString()
+                current.clear()
+            }
+            current.append(ch)
+        }
+    }
+    if (current.isNotEmpty()) words += current.toString()
+    return words
+}
+
+private fun isSubsequence(needle: String, haystack: String): Boolean {
+    var ni = 0
+    for (ch in haystack) {
+        if (ch.equals(needle[ni], ignoreCase = true)) {
+            ni++
+            if (ni == needle.length) return true
+        }
+    }
+    return false
 }
 
 /** A page of Android settings reachable by typing one of its keywords. */

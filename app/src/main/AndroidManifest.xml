@@ -14,6 +14,8 @@
     </queries>
 
     <application
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:label="Oma-rchy Launcher"
         android:theme="@style/Theme.Oma">
         <activity
